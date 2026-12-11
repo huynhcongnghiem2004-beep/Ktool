@@ -63,6 +63,10 @@ namespace SDK_HD.Dim
             multiLevelPreset.ToolTip = "Tạo đồng loạt các view kiến trúc, hoàn thiện và MEP theo các Level; chọn View Type, Template và quy tắc tên.";
             KToolRibbonIcons.Set(multiLevelPreset, KToolIcon.MultiLevelPreset);
             deploymentPanel.AddItem(multiLevelPreset);
+            var architectureSet = new PushButtonData("KTool_ArchitectureSet", "Tạo bộ hồ sơ" + Environment.NewLine + "kiến trúc", dllPath, typeof(ArchitectureSetCommand).FullName);
+            architectureSet.ToolTip = "Chọn tầng và nhóm bản vẽ, xem trước rồi tạo view, sheet và đặt viewport trong một lượt.";
+            KToolRibbonIcons.Set(architectureSet, KToolIcon.CreateSheet);
+            deploymentPanel.AddItem(architectureSet);
             var cropOverrideButton = new PushButtonData("KTool_StairCropOverride", "Override Crop" + Environment.NewLine + "View Region", dllPath, typeof(CropRegionOverrideCommand).FullName);
             cropOverrideButton.ToolTip = "Đổi màu, kiểu nét và Line Weight của đường Crop cho view hiện tại hoặc các viewport/view đã chọn.";
             KToolRibbonIcons.Set(cropOverrideButton, KToolIcon.CropRegion);

@@ -137,7 +137,7 @@ namespace SDK_HD.Dim
         }
         private static bool Eligible(View view) => view is ViewPlan || view is ViewSection || view is View3D three && !three.IsPerspective || view.ViewType == ViewType.Legend || view.ViewType == ViewType.DraftingView
             || view is ViewSchedule schedule && !schedule.IsTitleblockRevisionSchedule;
-        private static SheetPlacementBox Bounds(Element element, ViewSheet sheet)
+        internal static SheetPlacementBox Bounds(Element element, ViewSheet sheet)
         {
             if (element is Viewport port)
             {
@@ -155,7 +155,7 @@ namespace SDK_HD.Dim
             return new FilteredElementCollector(doc, sheet.Id).WhereElementIsNotElementType().Where(e => e is Viewport || e is ScheduleSheetInstance)
                 .Select(e => Bounds(e, sheet)).Where(b => b != null).ToList();
         }
-        private static SheetPlacementBox UsablePaper(Document doc, ViewSheet sheet, double margin, double reserve)
+        internal static SheetPlacementBox UsablePaper(Document doc, ViewSheet sheet, double margin, double reserve)
         {
             var blocks = new FilteredElementCollector(doc, sheet.Id).OfCategory(BuiltInCategory.OST_TitleBlocks).WhereElementIsNotElementType()
                 .Select(e => e.get_BoundingBox(sheet)).Where(b => b != null).ToList();

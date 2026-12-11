@@ -48,17 +48,9 @@ namespace SDK_HD.Dim
                     foreach (PresetPackage package in selectedPackages)
                     {
                         if (package.ViewFamilyType == null) throw new InvalidOperationException("Thiếu loại view cho preset " + package.Label + ".");
-                        ViewPlan view = ViewPlan.Create(doc, package.ViewFamilyType.Id, level.Id);
                         string requestedName = package.NamePattern.Replace("{LEVEL}", level.Name).Replace("{LEVEL_NO}", level.Name);
                         string finalName = UniqueName(names, requestedName);
-                        view.Name = finalName;
-                        view.Scale = package.Scale;
-                        if (package.TemplateId != ElementId.InvalidElementId)
-                        {
-                            if (!view.IsValidViewTemplate(package.TemplateId))
-                                throw new InvalidOperationException("Template " + doc.GetElement(package.TemplateId).Name + " không phù hợp với " + finalName + ".");
-                            view.ViewTemplateId = package.TemplateId;
-                        }
+                        CreatePlan(doc, level, package, finalName);
                         names.Add(finalName);
                         created.Add(level.Name + " · " + package.Label + " → " + finalName);
                     }
@@ -81,7 +73,21 @@ namespace SDK_HD.Dim
             return Result.Succeeded;
         }
 
-        private static string UniqueName(HashSet<string> names, string requested)
+        internal static ViewPlan CreatePlan(Document doc, Level level, PresetPackage package, string name)
+        {
+            ViewPlan view = ViewPlan.Create(doc, package.ViewFamilyType.Id, level.Id);
+            view.Name = name;
+            view.Scale = package.Scale;
+            if (package.TemplateId != ElementId.InvalidElementId)
+            {
+                if (!view.IsValidViewTemplate(package.TemplateId))
+                    throw new InvalidOperationException("Template " + doc.GetElement(package.TemplateId).Name + " không phù hợp với " + name + ".");
+                view.ViewTemplateId = package.TemplateId;
+            }
+            return view;
+        }
+
+        internal static string UniqueName(HashSet<string> names, string requested)
         {
             string root = string.IsNullOrWhiteSpace(requested) ? "KTool - View" : requested.Trim();
             string name = root; int suffix = 2;
@@ -123,11 +129,20 @@ namespace SDK_HD.Dim
             return r.Package;
         }).ToList();
 
-        internal MultiLevelPresetWindow(List<Level> levels, List<ViewFamilyType> types, List<View> templates)
+        internal MultiLevelPresetWindow(List<Level> levels, List<ViewFamilyType> types, List<View> templates,
+            Func<MultiLevelPresetWindow, bool> confirmArchitectureSet = null)
         {
-            Title = "KTool - Preset nhiều tầng"; Width = 1080; Height = 720; MinWidth = 900; MinHeight = 600;
+            bool architecture = confirmArchitectureSet != null;
+            Title = architecture ? "KTool - Tạo bộ hồ sơ kiến trúc" : "KTool - Preset nhiều tầng";
+            Width = 1080; Height = 720; MinWidth = 900; MinHeight = 600;
             WindowStartupLocation = WindowStartupLocation.CenterOwner; Background = Brush("#F4F6F9"); FontFamily = new FontFamily("Segoe UI");
             _packages = BuildPackages();
+            if (architecture)
+            {
+                var keys = new HashSet<string> { "ARCH", "DIM", "FURN", "FLOOR", "CEILING" };
+                _packages = _packages.Where(p => keys.Contains(p.Key)).ToList();
+                _packages.First(p => p.Key == "ARCH").NamePattern = "MẶT BẰNG KIẾN TRÚC - {LEVEL}";
+            }
             var root = new Grid { Margin = new Thickness(14) };
             root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(260) });
             root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -135,16 +150,19 @@ namespace SDK_HD.Dim
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var heading = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
-            heading.Children.Add(new TextBlock { Text = "TRIỂN KHAI PRESET NHIỀU TẦNG", FontSize = 20, FontWeight = FontWeights.Bold, Foreground = _navy });
+            heading.Children.Add(new TextBlock { Text = architecture ? "Tạo bộ hồ sơ kiến trúc" : "TRIỂN KHAI PRESET NHIỀU TẦNG", FontSize = 20, FontWeight = FontWeights.Bold, Foreground = _navy });
             heading.Children.Add(new TextBlock { Text = "Chọn tầng, nhóm bản vẽ và View Template. Mỗi lựa chọn sẽ tạo view tương ứng cho tất cả tầng đã chọn.", Foreground = Brush("#526174") });
             Grid.SetColumnSpan(heading, 2); root.Children.Add(heading);
 
-            var left = new StackPanel { Margin = new Thickness(0, 0, 12, 0) }; Grid.SetRow(left, 1); root.Children.Add(left);
-            left.Children.Add(new TextBlock { Text = "TẦNG / LEVEL", FontWeight = FontWeights.SemiBold, Foreground = _navy, Margin = new Thickness(2, 4, 2, 8) });
+            var left = new DockPanel { Margin = new Thickness(0, 0, 12, 0) }; Grid.SetRow(left, 1); root.Children.Add(left);
+            var levelHeader = new StackPanel();
+            DockPanel.SetDock(levelHeader, Dock.Top);
+            left.Children.Add(levelHeader);
+            levelHeader.Children.Add(new TextBlock { Text = "TẦNG / LEVEL", FontWeight = FontWeights.SemiBold, Foreground = _navy, Margin = new Thickness(2, 4, 2, 8) });
             var levelButtons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
             var allLevels = SmallButton("Tất cả"); allLevels.Click += (s, e) => SetLevels(true);
             var noLevels = SmallButton("Bỏ chọn"); noLevels.Click += (s, e) => SetLevels(false);
-            levelButtons.Children.Add(allLevels); levelButtons.Children.Add(noLevels); left.Children.Add(levelButtons);
+            levelButtons.Children.Add(allLevels); levelButtons.Children.Add(noLevels); levelHeader.Children.Add(levelButtons);
             var levelsPanel = new StackPanel();
             foreach (Level level in levels)
             {
@@ -152,17 +170,21 @@ namespace SDK_HD.Dim
                 _levelRows.Add(new LevelRow { Level = level, Check = check }); levelsPanel.Children.Add(check);
             }
             var levelsScroll = new ScrollViewer { Content = levelsPanel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, BorderBrush = Brush("#C8D2DE"), BorderThickness = new Thickness(1), Background = Brushes.White, Padding = new Thickness(5) };
-            left.Children.Add(levelsScroll);
-            left.Children.Add(new TextBlock { Text = "Preset nhanh", FontWeight = FontWeights.SemiBold, Foreground = _navy, Margin = new Thickness(2, 12, 2, 6) });
+            var presetPanel = new StackPanel();
+            DockPanel.SetDock(presetPanel, Dock.Bottom);
+            left.Children.Add(presetPanel);
+            presetPanel.Children.Add(new TextBlock { Text = "Preset nhanh", FontWeight = FontWeights.SemiBold, Foreground = _navy, Margin = new Thickness(2, 12, 2, 6) });
             var presetButtons = new WrapPanel();
             foreach (var item in new[] { new { Label = "Kiến trúc", Keys = "ARCH,DIM,FURN" }, new { Label = "Hoàn thiện", Keys = "FLOOR,CEILING" },
                 new { Label = "Kết cấu", Keys = "STRUCT" }, new { Label = "Điện", Keys = "ELECT,LIGHT" },
                 new { Label = "Cấp thoát nước", Keys = "DRAIN,WATER" }, new { Label = "Máy lạnh", Keys = "AC" },
                 new { Label = "Toàn bộ", Keys = "ALL" } })
             {
-                var b = SmallButton(item.Label); b.Margin = new Thickness(3); string keys = item.Keys; b.Click += (s, e) => ApplyPreset(keys); presetButtons.Children.Add(b);
+                if (architecture && item.Keys != "ARCH,DIM,FURN" && item.Keys != "FLOOR,CEILING" && item.Keys != "ALL") continue;
+                var b = SmallButton(item.Label); b.Margin = new Thickness(3); string keys = item.Keys; b.Click += (s, e) => ApplyPreset(keys, architecture); presetButtons.Children.Add(b);
             }
-            left.Children.Add(presetButtons);
+            presetPanel.Children.Add(presetButtons);
+            left.Children.Add(levelsScroll);
 
             var right = new Grid { Margin = new Thickness(6, 0, 0, 0) }; Grid.SetColumn(right, 1); Grid.SetRow(right, 1); root.Children.Add(right);
             right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); right.RowDefinitions.Add(new RowDefinition());
@@ -177,14 +199,15 @@ namespace SDK_HD.Dim
                 var row = new Grid { Margin = new Thickness(3, 3, 3, 3), Background = Brushes.White };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) }); row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(185) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(160) }); row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(170) }); row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                var enabled = new CheckBox { IsChecked = package.Key == "ARCH", VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+                var enabled = new CheckBox { IsChecked = package.Key == "ARCH" || (architecture && package.Key == "DIM"), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
                 var title = new TextBlock { Text = package.Label, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(3) };
                 var typeCombo = new ComboBox { Margin = new Thickness(3), Height = 28, DisplayMemberPath = "Label" };
                 foreach (ViewFamilyType type in types.Where(t => t.ViewFamily == package.Family).OrderBy(t => t.Name)) typeCombo.Items.Add(new TypeChoice { Type = type, Label = type.Name });
-                if (typeCombo.Items.Count > 0) typeCombo.SelectedIndex = 0; else { enabled.IsEnabled = false; title.ToolTip = "Project không có View Type cho nhóm này."; }
+                if (typeCombo.Items.Count > 0) typeCombo.SelectedIndex = 0; else { enabled.IsEnabled = false; if (architecture) enabled.IsChecked = false; title.ToolTip = "Project không có View Type cho nhóm này."; }
                 var templateCombo = new ComboBox { Margin = new Thickness(3), Height = 28, DisplayMemberPath = "Label" };
                 templateCombo.Items.Add(new TemplateChoice { Id = ElementId.InvalidElementId, Label = "(Không gán)" });
-                foreach (View template in templates.Where(t => t.ViewType == ToViewType(package.Family)))
+                var templateType = architecture && package.Family == ViewFamily.FloorPlan ? ViewType.FloorPlan : ToViewType(package.Family);
+                foreach (View template in templates.Where(t => t.ViewType == templateType))
                     templateCombo.Items.Add(new TemplateChoice { Id = template.Id, Label = template.Name });
                 templateCombo.SelectedIndex = 0;
                 var name = new TextBox { Text = package.NamePattern, Margin = new Thickness(3), Height = 28, VerticalContentAlignment = VerticalAlignment.Center };
@@ -195,17 +218,17 @@ namespace SDK_HD.Dim
             Grid.SetRow(packageScroll, 1); right.Children.Add(packageScroll);
             var footer = new DockPanel { Margin = new Thickness(0, 12, 0, 0), LastChildFill = true }; Grid.SetRow(footer, 2); Grid.SetColumnSpan(footer, 2); root.Children.Add(footer);
             var cancel = new Button { Content = "Hủy", Width = 90, Height = 36, Margin = new Thickness(5), IsCancel = true };
-            var create = new Button { Content = "Tạo bộ view", Width = 140, Height = 36, Margin = new Thickness(5), Background = _navy, Foreground = _cream, BorderBrush = _navy, FontWeight = FontWeights.SemiBold, IsDefault = true };
+            var create = new Button { Content = architecture ? "Xem trước" : "Tạo bộ view", Width = 140, Height = 36, Margin = new Thickness(5), Background = _navy, Foreground = _cream, BorderBrush = _navy, FontWeight = FontWeights.SemiBold, IsDefault = true };
             var scaleBox = new TextBox { Text = "50", Width = 56, Height = 28, Margin = new Thickness(4), VerticalContentAlignment = VerticalAlignment.Center };
             create.Click += (s, e) =>
             {
-                if (SelectedLevels.Count == 0) { MessageBox.Show(this, "Chọn ít nhất một Level.", "KTool - Preset nhiều tầng"); return; }
-                if (SelectedPackages.Count == 0 || SelectedPackages.Any(p => p.ViewFamilyType == null)) { MessageBox.Show(this, "Chọn ít nhất một nhóm có View Type hợp lệ.", "KTool - Preset nhiều tầng"); return; }
+                if (SelectedLevels.Count == 0) { MessageBox.Show(this, "Chọn ít nhất một Level.", Title); return; }
+                if (SelectedPackages.Count == 0 || SelectedPackages.Any(p => p.ViewFamilyType == null)) { MessageBox.Show(this, "Chọn ít nhất một nhóm có View Type hợp lệ.", Title); return; }
                 if (SelectedPackages.Any(p => string.IsNullOrWhiteSpace(p.NamePattern) || !p.NamePattern.Contains("{LEVEL}")))
-                { MessageBox.Show(this, "Tên view phải có token {LEVEL} để phân biệt từng tầng.", "KTool - Preset nhiều tầng"); return; }
-                int badScale; if (!int.TryParse(scaleBox.Text, out badScale) || badScale < 1 || badScale > 24000) { MessageBox.Show(this, "Tỷ lệ phải là số nguyên từ 1 đến 24000.", "KTool - Preset nhiều tầng"); return; }
+                { MessageBox.Show(this, "Tên view phải có token {LEVEL} để phân biệt từng tầng.", Title); return; }
+                int badScale; if (!int.TryParse(scaleBox.Text, out badScale) || badScale < 1 || badScale > 24000) { MessageBox.Show(this, "Tỷ lệ phải là số nguyên từ 1 đến 24000.", Title); return; }
                 foreach (var p in SelectedPackages) p.Scale = badScale;
-                DialogResult = true;
+                if (!architecture || confirmArchitectureSet(this)) DialogResult = true;
             };
             var scaleStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             scaleStack.Children.Add(new TextBlock { Text = "Tỷ lệ 1 :", VerticalAlignment = VerticalAlignment.Center }); scaleStack.Children.Add(scaleBox);
@@ -230,10 +253,11 @@ namespace SDK_HD.Dim
         };
         private static PresetPackage P(string key, string label, ViewFamily family, string pattern) => new PresetPackage { Key = key, Label = label, Family = family, NamePattern = pattern, Scale = 50 };
         private static ViewType ToViewType(ViewFamily family) => family == ViewFamily.CeilingPlan ? ViewType.CeilingPlan : family == ViewFamily.StructuralPlan ? ViewType.EngineeringPlan : family == ViewFamily.FloorPlan ? ViewType.EngineeringPlan : ViewType.FloorPlan;
-        private void ApplyPreset(string keys)
+        private void ApplyPreset(string keys, bool availableOnly)
         {
             var set = new HashSet<string>(keys.Split(',')); bool all = set.Contains("ALL");
-            foreach (var row in _packageRows) row.Check.IsChecked = all || set.Contains(row.Package.Key);
+            foreach (var row in _packageRows)
+                row.Check.IsChecked = (!availableOnly || row.Check.IsEnabled) && (all || set.Contains(row.Package.Key));
         }
         private void SetLevels(bool value) { foreach (var row in _levelRows) row.Check.IsChecked = value; }
         private Button SmallButton(string text) => new Button { Content = text, Height = 28, Margin = new Thickness(2), Padding = new Thickness(6, 2, 6, 2), Background = _cafe, Foreground = _cream, BorderBrush = _cafe };
