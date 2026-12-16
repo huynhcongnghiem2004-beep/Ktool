@@ -56,32 +56,28 @@ namespace SDK_HD.Dim
             if (setup.ShowDialog() != true) return Result.Cancelled;
 
             ArchitectureSheetRow current = null;
+            var batch = new ArchitectureBatch(doc, approved);
             using (var transaction = new Transaction(doc, "KTool - " + Title))
             {
                 try
                 {
                     if (transaction.Start() != TransactionStatus.Started)
                         throw new InvalidOperationException("Không thể bắt đầu giao dịch Revit.");
+                    // Create all sheets first so the sheet list has its final size before placement.
                     foreach (var row in approved.Rows)
                     {
                         current = row;
-                        var view = MultiLevelPresetCommand.CreatePlan(doc, row.Level, row.Package, row.ViewName);
-                        var sheet = ViewSheet.Create(doc, approved.TitleBlock.Id);
-                        sheet.SheetNumber = row.Number;
-                        sheet.Name = row.SheetName;
-                        if (!Viewport.CanAddViewToSheet(doc, sheet.Id, view.Id))
-                            throw new InvalidOperationException("Không thể đặt view lên sheet.");
-                        var viewport = Viewport.Create(doc, sheet.Id, view.Id, XYZ.Zero);
-                        doc.Regenerate();
-
-                        var paper = PlaceViewsCommand.UsablePaper(doc, sheet, approved.PaperMargin, approved.RightReserve);
-                        if (paper == null) throw new InvalidOperationException("Không đo được vùng giấy của khung tên.");
-                        var box = PlaceViewsCommand.Bounds(viewport, sheet);
-                        if (box.Width > paper.Width || box.Height > paper.Height)
-                            throw new InvalidOperationException("View và tiêu đề không vừa khổ giấy. Hãy chọn khung tên lớn hơn, chừa ít lề hơn hoặc giảm kích thước bản vẽ trên giấy (ví dụ 1:100 thay cho 1:50). Nếu template khóa tỷ lệ, hãy chỉnh trong template.");
-                        viewport.SetBoxCenter(viewport.GetBoxCenter() + new XYZ(
-                            (paper.X0 + paper.X1 - box.X0 - box.X1) / 2,
-                            (paper.Y0 + paper.Y1 - box.Y0 - box.Y1) / 2, 0));
+                        row.Sheet = ViewSheet.Create(doc, approved.TitleBlock.Id);
+                        row.Sheet.SheetNumber = row.Number;
+                        row.Sheet.Name = row.SheetName;
+                        row.View = batch.Create(row);
+                    }
+                    doc.Regenerate();
+                    foreach (var row in approved.Rows)
+                    {
+                        current = row;
+                        batch.Annotate(row);
+                        batch.Place(row);
                     }
                     current = null;
                     if (transaction.Commit() != TransactionStatus.Committed)
@@ -95,7 +91,7 @@ namespace SDK_HD.Dim
                 }
             }
 
-            TaskDialog.Show(Title, $"Đã tạo {approved.Rows.Count} view, {approved.Rows.Count} sheet và đặt mỗi view lên sheet tương ứng. Có thể Undo cả lượt.");
+            TaskDialog.Show(Title, $"Đã tạo {approved.Rows.Count} view, {approved.Rows.Count} sheet và đặt mỗi view lên sheet tương ứng. Có thể Undo cả lượt." + batch.Summary);
             return Result.Succeeded;
         }
     }
@@ -104,10 +100,12 @@ namespace SDK_HD.Dim
     {
         internal Level Level { get; }
         internal PresetPackage Package { get; }
-        public string LevelName => Level.Name;
+        internal ViewSheet Sheet;
+        internal View View;
+        public string LevelName => Level?.Name ?? "Toàn dự án";
         public string ViewName { get; }
         public string Number { get; }
-        public string SheetName => Package.Label + " - " + LevelName;
+        public string SheetName => Level == null ? Package.Label : Package.Label + " - " + LevelName;
         public string TitleBlockName { get; }
 
         internal ArchitectureSheetRow(Level level, PresetPackage package, string viewName, string number, string titleBlockName)
@@ -133,6 +131,7 @@ namespace SDK_HD.Dim
         internal List<ArchitectureSheetRow> Rows { get; private set; }
         internal FamilySymbol TitleBlock { get; private set; }
         internal double PaperMargin { get; private set; }
+        internal bool DimensionGrids, TagRooms, TagDoors, FitScale;
         internal double RightReserve { get; private set; }
 
         internal ArchitectureSetPreview(List<Level> levels, List<PresetPackage> packages,
@@ -166,6 +165,27 @@ namespace SDK_HD.Dim
             DockPanel.SetDock(options, Dock.Top);
             root.Children.Add(options);
 
+            var extras = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
+            DockPanel.SetDock(extras, Dock.Top);
+            root.Children.Add(extras);
+            CheckBox Option(string title, bool available = true)
+            {
+                var c = new CheckBox { Content = title, IsEnabled = available, Margin = new Thickness(0, 4, 18, 6) };
+                extras.Children.Add(c);
+                return c;
+            }
+            bool arch = packages.Any(p => p.Key == "ARCH");
+            var dims = Option("Dim trục 2 phía (MB kiến trúc + kích thước)", arch || packages.Any(p => p.Key == "DIM"));
+            dims.IsChecked = dims.IsEnabled;
+            var rooms = Option("Tag phòng (MB kiến trúc)", arch);
+            var doors = Option("Tag cửa (MB kiến trúc)", arch);
+            var elevations = Option("4 mặt đứng", packages.Any(p => p.Family == ViewFamily.FloorPlan));
+            var sections = Option("2 mặt cắt giữa nhà");
+            var doorList = Option("Thống kê cửa đi toàn dự án");
+            var index = Option("Danh mục sheet toàn dự án");
+            var fit = Option("Tự đổi tỷ lệ nếu không vừa giấy");
+            var selectAll = new Button { Content = "Chọn tất cả mục bổ sung", Padding = new Thickness(8, 3, 8, 3) };
+            extras.Children.Add(selectAll);
             var footer = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
             var create = new Button { Content = "Tạo và đặt view", MinWidth = 125, Padding = new Thickness(12, 6, 12, 6), IsDefault = true };
             var back = new Button { Content = "Quay lại", MinWidth = 85, Margin = new Thickness(0, 0, 8, 0), IsCancel = true };
@@ -212,6 +232,27 @@ namespace SDK_HD.Dim
                     rows.Add(new ArchitectureSheetRow(level, package, name, number, choice.Label));
                 }
 
+                DimensionGrids = dims.IsChecked == true;
+                TagRooms = rooms.IsChecked == true;
+                TagDoors = doors.IsChecked == true;
+                FitScale = fit.IsChecked == true;
+                void AddExtra(string key, string title)
+                {
+                    var package = new PresetPackage { Key = key, Label = title, Scale = packages[0].Scale };
+                    string name = MultiLevelPresetCommand.UniqueName(names, title);
+                    names.Add(name);
+                    string number = prefix.Text.Trim() + ((long)first + rows.Count).ToString("D3", CultureInfo.InvariantCulture);
+                    rows.Add(new ArchitectureSheetRow(null, package, name, number, choice.Label));
+                }
+                if (elevations.IsChecked == true)
+                    for (int i = 1; i <= 4; i++) AddExtra("E" + i, "MẶT ĐỨNG " + i);
+                if (sections.IsChecked == true)
+                {
+                    AddExtra("SX", "MẶT CẮT A-A");
+                    AddExtra("SY", "MẶT CẮT B-B");
+                }
+                if (doorList.IsChecked == true) AddExtra("DOORS", "THỐNG KÊ CỬA ĐI");
+                if (index.IsChecked == true) AddExtra("INDEX", "DANH MỤC BẢN VẼ");
                 grid.ItemsSource = rows;
                 var duplicate = rows.FirstOrDefault(row => sheetNumbers.Contains(row.Number));
                 if (duplicate != null)
@@ -228,6 +269,13 @@ namespace SDK_HD.Dim
                 create.IsEnabled = true;
             }
 
+            foreach (var option in extras.Children.OfType<CheckBox>()) option.Click += (s, e) => Refresh();
+            selectAll.Click += (s, e) =>
+            {
+                foreach (var option in extras.Children.OfType<CheckBox>().Where(c => c.IsEnabled && c != fit))
+                    option.IsChecked = true;
+                Refresh();
+            };
             block.SelectionChanged += (s, e) => Refresh();
             foreach (var input in new[] { prefix, start, margin, reserve }) input.TextChanged += (s, e) => Refresh();
             create.Click += (s, e) => { DialogResult = true; };

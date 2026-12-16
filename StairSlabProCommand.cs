@@ -14,11 +14,6 @@ using Panel = System.Windows.Controls.Panel;
 
 namespace SDK_HD.Dim
 {
-    /// <summary>
-    /// Builds slabs below native straight runs and horizontal landings.
-    /// Thickness/clearance are vertical below the existing concrete soffit.
-    /// Supports DirectShape and loadable Generic Model Family output.
-    /// </summary>
     [Transaction(TransactionMode.Manual)]
     public class StairSlabProCommand : IExternalCommand
     {
@@ -46,37 +41,54 @@ namespace SDK_HD.Dim
 
                 var solids = new List<StairSolidItem>();
                 var warnings = new List<string>();
+                var alternatives = new List<string>();
                 // Solids calculated outside transaction; they are not written to document until commit.
                 ElementId materialId = FindConcreteMaterial(doc, settings.MaterialName);
-                foreach (ElementId id in stairs.GetStairsRuns())
+                var parts = stairs.GetStairsRuns().ToList();
+                if (settings.IncludeLanding) parts.AddRange(stairs.GetStairsLandings());
+                foreach (var id in parts)
                 {
-                    var run = doc.GetElement(id) as StairsRun;
-                    if (run == null) continue;
-                    Solid slab;
-                    string reason;
-                    if (BuildRunSolid(run, settings.ThicknessMm * FtPerMm,
-                        settings.ClearanceMm * FtPerMm, materialId, out slab, out reason))
-                        solids.Add(new StairSolidItem("RUN|" + run.UniqueId, slab));
-                    else warnings.Add("Vế " + id.Value + ": " + reason);
-                }
-                if (settings.IncludeLanding)
-                {
-                    foreach (ElementId id in stairs.GetStairsLandings())
+                    var part = doc.GetElement(id);
+                    try
                     {
-                        var landing = doc.GetElement(id) as StairsLanding;
-                        if (landing == null) continue;
+                        double thickness = settings.ThicknessMm * FtPerMm;
+                        double gap = settings.ClearanceMm * FtPerMm;
                         Solid slab;
-                        string reason;
-                        if (BuildLandingSolid(landing, settings.ThicknessMm * FtPerMm,
-                            settings.ClearanceMm * FtPerMm, materialId, out slab, out reason))
-                            solids.Add(new StairSolidItem("LANDING|" + landing.UniqueId, slab));
-                        else warnings.Add("Chiếu nghỉ " + id.Value + ": " + reason);
+                        if (settings.FromTreads)
+                        {
+                            try { slab = StairSlabFromTreads.Build(part, thickness, gap, materialId); }
+                            catch (InvalidOperationException ex) when (part is StairsRun)
+                            {
+                                if (!StairSlabNativeSoffit.TryBuild(part, thickness, gap, materialId,
+                                    out slab, out string fallbackReason))
+                                    throw new InvalidOperationException(ex.Message + " Đáy thực: " + fallbackReason);
+                                alternatives.Add($"Vế {id.Value}: {ex.Message}");
+                            }
+                        }
+                        else if (!StairSlabNativeSoffit.TryBuild(part, thickness, gap, materialId, out slab, out string reason))
+                            throw new InvalidOperationException(reason);
+                        solids.Add(new StairSolidItem((part is StairsRun ? "RUN|" : "LANDING|") + part.UniqueId, slab));
                     }
+                    catch (Exception ex) { warnings.Add($"ID {id.Value}: {ex.Message}"); }
                 }
-                if (solids.Count == 0)
+                if (solids.Count == 0 || warnings.Count > 0)
                 {
-                    TaskDialog.Show("KTool StairSlabPro", "Không dựng được bản BTCT.\n" + string.Join("\n", warnings));
+                    TaskDialog.Show("KTool StairSlabPro", "Chưa ghi thay đổi để tránh tạo thiếu bản thang.\n" + string.Join("\n", warnings));
                     return Result.Cancelled;
+                }
+
+                if (alternatives.Count > 0)
+                {
+                    var confirm = new TaskDialog("KTool - Bản thang BTCT")
+                    {
+                        MainInstruction = "Dùng đáy thực của Stair cho các vế sau?",
+                        MainContent = string.Join("\n", alternatives) +
+                            $"\n\nChỉ các vế này sẽ tạo lớp bên dưới đáy hiện có, dày đứng {settings.ThicknessMm} mm, cách đáy {settings.ClearanceMm} mm. " +
+                            "Các phần khác vẫn dựng từ mặt bậc. Kiểm tra cao độ tại chỗ nối. Chọn No để hủy toàn bộ.",
+                        CommonButtons = TaskDialogCommonButtons.Yes | TaskDialogCommonButtons.No,
+                        DefaultButton = TaskDialogResult.No
+                    };
+                    if (confirm.Show() != TaskDialogResult.Yes) return Result.Cancelled;
                 }
 
                 if (settings.CreateFamily)
@@ -102,7 +114,7 @@ namespace SDK_HD.Dim
                 }
                 TaskDialog.Show("KTool StairSlabPro", "Đã xử lý " + solids.Count +
                     " cấu kiện. Chế độ: " + (settings.CreateFamily ? "Generic Model Family" : "DirectShape") +
-                    (warnings.Count == 0 ? "" : "\n\nCác phần chưa hỗ trợ:\n" + string.Join("\n", warnings.Take(12))) +
+                    (settings.FromTreads ? "\nĐã giữ Stair gốc. Không tính trùng khối lượng." : "") +
                     "\n\nLưu ý: Cần kiểm tra mặt cắt và khả năng chịu lực trước thi công.");
                 return Result.Succeeded;
             }
@@ -135,71 +147,6 @@ namespace SDK_HD.Dim
                 if (!used.Contains(stale.Key)) doc.Delete(stale.Value.Id);
         }
 
-        private static bool BuildLandingSolid(StairsLanding landing, double thickness,
-            double clearance, ElementId materialId, out Solid result, out string reason)
-        {
-            return StairSlabNativeSoffit.TryBuild(landing, thickness, clearance, materialId, out result, out reason);
-        }
-
-        private static void GatherTopFaces(GeometryElement ge, IList<PlanarFace> output)
-        {
-            foreach (GeometryObject obj in ge)
-            {
-                var instance = obj as GeometryInstance;
-                if (instance != null) { GatherTopFaces(instance.GetInstanceGeometry(), output); continue; }
-                var solid = obj as Solid;
-                if (solid == null || solid.Volume <= 1e-8) continue;
-                foreach (Face f in solid.Faces)
-                {
-                    var planar = f as PlanarFace;
-                    if (planar != null && planar.FaceNormal.Z > 0.999) output.Add(planar);
-                }
-            }
-        }
-
-        private static bool BuildRunSolid(StairsRun run, double thickness, double clearance,
-            ElementId material, out Solid result, out string reason)
-        {
-            if (run.StairsRunStyle == StairsRunStyle.Sketched)
-            {
-                result = null;
-                reason = "Vế Sketched có bậc quạt cần đổi cấu tạo Stair trước. Dùng lệnh Chiếu nghỉ phẳng để tạo phương án ba vế và hai chiếu nghỉ đi lại ngang.";
-                return false;
-            }
-            return StairSlabNativeSoffit.TryBuild(run, thickness, clearance, material, out result, out reason);
-        }
-
-        private static void CollectGeometry(GeometryElement geometry, Transform tr,
-            IList<XYZ> treads, IList<XYZ> verts)
-        {
-            foreach (GeometryObject go in geometry)
-            {
-                GeometryInstance gi = go as GeometryInstance;
-                if (gi != null)
-                {
-                    CollectGeometry(gi.GetSymbolGeometry(), tr.Multiply(gi.Transform), treads, verts);
-                    continue;
-                }
-                Solid solid = go as Solid;
-                if (solid == null || solid.Faces.Size == 0 || solid.Volume < 1e-6) continue;
-                foreach (Face face in solid.Faces)
-                {
-                    Mesh mesh = face.Triangulate();
-                    foreach (XYZ vertex in mesh.Vertices)
-                        verts.Add(tr.OfPoint(vertex));
-                    PlanarFace pf = face as PlanarFace;
-                    if (pf != null && tr.OfVector(pf.FaceNormal).Normalize().Z > 0.99
-                        && face.Area > 0.05)
-                    {
-                        BoundingBoxUV bb = face.GetBoundingBox();
-                        UV center = new UV((bb.Min.U + bb.Max.U) * 0.5, (bb.Min.V + bb.Max.V) * 0.5);
-                        if (face.IsInside(center))
-                            treads.Add(tr.OfPoint(face.Evaluate(center)));
-                    }
-                }
-            }
-        }
-
         private static ElementId FindConcreteMaterial(Document doc, string name)
         {
             Material m = new FilteredElementCollector(doc).OfClass(typeof(Material))
@@ -220,7 +167,8 @@ namespace SDK_HD.Dim
     internal class StairSlabOptionsWindow : Window
     {
         private readonly TextBox thickness, clearance, material, template;
-        private readonly CheckBox landing, family;
+        private readonly CheckBox landing, family, fromTreads;
+        public bool FromTreads => fromTreads.IsChecked == true;
         public double ThicknessMm { get; private set; }
         public double ClearanceMm { get; private set; }
         public string MaterialName { get; private set; }
@@ -230,17 +178,22 @@ namespace SDK_HD.Dim
 
         public StairSlabOptionsWindow()
         {
-            Title = "KTool - Bản bê tông cầu thang";
-            Width = 475; Height = 460;
+            Title = "KTool - Bản thang BTCT | Mặt bậc và đáy thực";
+            Width = 520; SizeToContent = SizeToContent.Height;
             ResizeMode = ResizeMode.NoResize;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             var root = new StackPanel { Margin = new Thickness(20) };
             root.Children.Add(new TextBlock { Text = "Bản bê tông dưới bậc Stair",
                 FontWeight = FontWeights.Bold, FontSize = 15, Margin = new Thickness(0,0,0,12) });
-            root.Children.Add(new TextBlock { Text = "Chiều dày bản đo đứng (mm)" });
+            fromTreads = new CheckBox { Content = "Dựng từ mặt bậc và đường bao Stair", IsChecked = true,
+                Margin = new Thickness(0, 0, 0, 8) };
+            root.Children.Add(fromTreads);
+            var thicknessLabel = new TextBlock { Text = "Chiều dày vuông góc bản (mm)" };
+            root.Children.Add(thicknessLabel);
             thickness = AddInput(root, "100");
-            root.Children.Add(new TextBlock { Text = "Khoảng hở đứng (mm)" });
-            clearance = AddInput(root, "50");
+            var gapLabel = new TextBlock { Text = "Hạ mặt trên bản so với góc trong bậc (mm)" };
+            root.Children.Add(gapLabel);
+            clearance = AddInput(root, "0");
             landing = new CheckBox { Content = "Tạo bản đáy dưới chiếu nghỉ hiện có", IsChecked = true,
                 Margin = new Thickness(0, 0, 0, 10) };
             root.Children.Add(landing);
@@ -262,9 +215,18 @@ namespace SDK_HD.Dim
                 if (dlg.ShowDialog() == true) template.Text = dlg.FileName;
             };
             root.Children.Add(templateRow);
-            root.Children.Add(new TextBlock { Text = "Chiều dày và khoảng hở đều đo đứng dưới đáy Stair.\n" +
-                "Đổi bậc quạt bằng lệnh Chiếu nghỉ phẳng trước.",
-                TextWrapping = TextWrapping.Wrap, Foreground = System.Windows.Media.Brushes.DimGray });
+            var hint = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = System.Windows.Media.Brushes.DimGray };
+            root.Children.Add(hint);
+            void RefreshMode()
+            {
+                thicknessLabel.Text = FromTreads ? "Chiều dày vuông góc bản (mm)" : "Chiều dày đo đứng (mm)";
+                gapLabel.Text = FromTreads ? "Hạ bản theo phương đứng (mm) • 0 = sát bậc" : "Khoảng hở đứng dưới đáy Stair (mm)";
+                hint.Text = FromTreads
+                    ? "Vế chữ U có bậc quạt: tạo hai chiếu nghỉ phẳng dưới bậc, nối đứng với vế đi lên. Giữ nguyên Stair gốc. Kiểm tra mặt cắt trước thi công."
+                    : "Chế độ cũ: tạo lớp riêng dưới đáy phẳng hoặc nghiêng của Stair đổ tại chỗ.";
+            }
+            fromTreads.Click += (sender, e) => RefreshMode();
+            RefreshMode();
             var buttons = new StackPanel { Orientation = Orientation.Horizontal,
                 HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0,12,0,0) };
             var ok = new Button { Content = "Tạo / cập nhật", Width = 125, Height = 32 };

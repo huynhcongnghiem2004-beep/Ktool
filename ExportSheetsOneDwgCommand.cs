@@ -40,7 +40,9 @@ namespace SDK_HD.Dim
             var ui = data.Application.ActiveUIDocument;
             if (ui == null || ui.Document.IsFamilyDocument) return Result.Cancelled;
             var doc = ui.Document;
-            string helper = Path.Combine(Path.GetDirectoryName(typeof(ExportSheetsOneDwgCommand).Assembly.Location), "KTool.DwgMerge.dll");
+            string directory = Environment.GetEnvironmentVariable("KTOOL_ASSEMBLY_DIR")
+                ?? Path.GetDirectoryName(typeof(ExportSheetsOneDwgCommand).Assembly.Location);
+            string helper = Path.Combine(directory, "KTool.DwgMerge.dll");
             if (!File.Exists(Acad) || !File.Exists(helper)) { TaskDialog.Show("Xuất một DWG", "Cần AutoCAD 2023 và bộ gom KTool.DwgMerge.dll được cài cùng add-in."); return Result.Cancelled; }
             var rows = new List<DwgSheetRow>();
             foreach (var sheet in new FilteredElementCollector(doc).OfClass(typeof(ViewSheet)).Cast<ViewSheet>().Where(s => !s.IsPlaceholder && s.CanBePrinted).OrderBy(s => s.SheetNumber))
