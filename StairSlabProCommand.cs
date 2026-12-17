@@ -56,7 +56,7 @@ namespace SDK_HD.Dim
                         Solid slab;
                         if (settings.FromTreads)
                         {
-                            try { slab = StairSlabFromTreads.Build(part, thickness, gap, materialId); }
+                            try { slab = StairSlabFromTreads.Build(part, thickness, gap, materialId, settings.IncludeLanding); }
                             catch (InvalidOperationException ex) when (part is StairsRun)
                             {
                                 if (!StairSlabNativeSoffit.TryBuild(part, thickness, gap, materialId,
@@ -91,6 +91,12 @@ namespace SDK_HD.Dim
                     if (confirm.Show() != TaskDialogResult.Yes) return Result.Cancelled;
                 }
 
+                if (settings.FromTreads && settings.IncludeLanding && alternatives.Count == 0)
+                    StairSlabJoints.Connect(solids, settings.ThicknessMm * FtPerMm, stairs.ActualRiserHeight, materialId);
+
+                if (settings.Preview && !ConfirmSlabs(doc, stairs, solids, settings, materialId))
+                    return Result.Cancelled;
+
                 if (settings.CreateFamily)
                 {
                     if (string.IsNullOrWhiteSpace(settings.TemplatePath) ||
@@ -120,6 +126,32 @@ namespace SDK_HD.Dim
             }
             catch (Autodesk.Revit.Exceptions.OperationCanceledException) { return Result.Cancelled; }
             catch (Exception ex) { message = ex.ToString(); return Result.Failed; }
+        }
+
+        private static bool ConfirmSlabs(Document doc, Stairs stairs, List<StairSolidItem> items,
+            StairSlabOptionsWindow settings, ElementId materialId)
+        {
+            var rows = items.Select(item =>
+            {
+                var part = doc.GetElement(item.Key.Split('|')[1]);
+                var heights = item.Geometry.Edges.Cast<Edge>()
+                    .SelectMany(edge => edge.Tessellate()).Select(p => p.Z / FtPerMm).ToList();
+                return new StairSlabMeasure($"{(part is StairsRun ? "Vế" : "Chiếu nghỉ")} {part.Id.Value}",
+                    heights.Min(), heights.Max(), Math.Abs(item.Geometry.Volume) * 0.028316846592);
+            }).ToList();
+            string output = settings.CreateFamily ? "Family Generic Model" :
+                "DirectShape • " + (doc.GetElement(materialId)?.Name ?? "Chưa gán vật liệu");
+            var dialog = new TaskDialog("KTool - Kiểm tra bản thang BTCT")
+            {
+                MainInstruction = $"Stair {stairs.Id.Value} • {output}",
+                MainContent = StairSlabMeasure.Summary(rows, stairs.TopElevation / FtPerMm) +
+                    "\n\nChưa ghi vào mô hình. Chênh cao không xác nhận tiếp xúc với sàn hoặc dầm.",
+                ExpandedContent = string.Join("\n", rows.OrderBy(r => r.MinMm)),
+                CommonButtons = TaskDialogCommonButtons.Cancel,
+                DefaultButton = TaskDialogResult.Cancel
+            };
+            dialog.AddCommandLink(TaskDialogCommandLinkId.CommandLink1, "Tạo / cập nhật bản thang");
+            return dialog.Show() == TaskDialogResult.CommandLink1;
         }
 
         private static void UpdateDirectShapes(Document doc, Stairs stairs, List<StairSolidItem> items)
@@ -167,7 +199,8 @@ namespace SDK_HD.Dim
     internal class StairSlabOptionsWindow : Window
     {
         private readonly TextBox thickness, clearance, material, template;
-        private readonly CheckBox landing, family, fromTreads;
+        private readonly CheckBox landing, family, fromTreads, preview;
+        public bool Preview => preview.IsChecked == true;
         public bool FromTreads => fromTreads.IsChecked == true;
         public double ThicknessMm { get; private set; }
         public double ClearanceMm { get; private set; }
@@ -215,6 +248,9 @@ namespace SDK_HD.Dim
                 if (dlg.ShowDialog() == true) template.Text = dlg.FileName;
             };
             root.Children.Add(templateRow);
+            preview = new CheckBox { Content = "Xem cao độ và thể tích trước khi ghi", IsChecked = true,
+                Margin = new Thickness(0, 0, 0, 10) };
+            root.Children.Add(preview);
             var hint = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = System.Windows.Media.Brushes.DimGray };
             root.Children.Add(hint);
             void RefreshMode()
@@ -229,7 +265,8 @@ namespace SDK_HD.Dim
             RefreshMode();
             var buttons = new StackPanel { Orientation = Orientation.Horizontal,
                 HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0,12,0,0) };
-            var ok = new Button { Content = "Tạo / cập nhật", Width = 125, Height = 32 };
+            var ok = new Button { Content = "Kiểm tra", Width = 125, Height = 32 };
+            preview.Click += (s, e) => ok.Content = Preview ? "Kiểm tra" : "Tạo / cập nhật";
             var cancel = new Button { Content = "Hủy", Width = 75, Height = 32,
                 Margin = new Thickness(8,0,0,0) };
             ok.Click += (sender,e) =>

@@ -10,17 +10,29 @@ namespace SDK_HD.Dim
     {
         private const double Mm = 1.0 / 304.8;
 
-        internal static Solid Build(Element part, double thickness, double clearance, ElementId material)
+        internal static Solid Build(Element part, double thickness, double clearance, ElementId material, bool includeLanding = true)
         {
             var bodies = StairSlabNativeSoffit.Solids(part.get_Geometry(new Options { DetailLevel = ViewDetailLevel.Fine })).ToList();
             var faces = bodies.SelectMany(s => s.Faces.Cast<Face>()).OfType<PlanarFace>()
                 .Where(f => f.FaceNormal.Z > .99999 && f.Area > .01).ToList();
             var opts = new SolidOptions(material, ElementId.InvalidElementId);
-            if (part is StairsLanding)
+            if (part is StairsLanding landing)
             {
                 var top = faces.OrderByDescending(f => f.Area).FirstOrDefault()
                     ?? throw new InvalidOperationException("Không đọc được mặt chiếu nghỉ.");
                 var move = Transform.CreateTranslation(-XYZ.BasisZ * clearance);
+                // Finish nosings project beyond the structural joint. Preserve
+                // holes and curved outlines on the original face-based path.
+                var boundaryEdges = landing.GetFootprintBoundary().ToList();
+                if (top.GetEdgesAsCurveLoops().Count == 1 && boundaryEdges.Count >= 3 &&
+                    boundaryEdges.All(e => e is Line))
+                {
+                    var footprint = CurveLoop.Create(boundaryEdges);
+                    var offset = top.Origin.Z - clearance - boundaryEdges[0].GetEndPoint(0).Z;
+                    return GeometryCreationUtilities.CreateExtrusionGeometry(
+                        new[] { CurveLoop.CreateViaTransform(footprint, Transform.CreateTranslation(XYZ.BasisZ * offset)) },
+                        -XYZ.BasisZ, thickness, opts);
+                }
                 return GeometryCreationUtilities.CreateExtrusionGeometry(
                     top.GetEdgesAsCurveLoops().Select(c => CurveLoop.CreateViaTransform(c, move)).ToList(),
                     -XYZ.BasisZ, thickness, opts);
@@ -76,10 +88,36 @@ namespace SDK_HD.Dim
             double left = vertices.Min(X) - Mm * 10, right = vertices.Max(X) + Mm * 10;
             double front = vertices.Min(Y) - Mm * 10, back = vertices.Max(Y) + Mm * 10;
             double drop = profile.VerticalDepth(thickness);
+            double lower = profile.Lower;
+            if (includeLanding && paths.Count == 1)
+            {
+                // At the foot of an outgoing flight the landing, not the first
+                // tread, is the level at which the inclined planes terminate.
+                double foot = vertices.Min(X);
+                foreach (var id in stair.GetStairsLandings())
+                {
+                    var pad = (StairsLanding)part.Document.GetElement(id);
+                    if (!pad.GetFootprintBoundary().OfType<Line>().Any(e =>
+                        Math.Abs(X(e.GetEndPoint(0)) - foot) < Mm &&
+                        Math.Abs(X(e.GetEndPoint(1)) - foot) < Mm &&
+                        Math.Min(Math.Max(Y(e.GetEndPoint(0)), Y(e.GetEndPoint(1))), vertices.Max(Y)) -
+                        Math.Max(Math.Min(Y(e.GetEndPoint(0)), Y(e.GetEndPoint(1))), vertices.Min(Y)) > thickness))
+                        continue;
+                    var padTop = StairSlabNativeSoffit.Solids(pad.get_Geometry(
+                        new Options { DetailLevel = ViewDetailLevel.Fine }))
+                        .SelectMany(s => s.Faces.OfType<PlanarFace>())
+                        .Where(f => f.FaceNormal.Z > .99999 && f.Area > .01)
+                        .OrderByDescending(f => f.Area).FirstOrDefault();
+                    if (padTop == null) continue;
+                    double level = padTop.Origin.Z - clearance;
+                    if (Math.Abs(profile.Lower - level - rise) < rise * .25)
+                        lower = level;
+                }
+            }
             List<XYZ> Surface(double floorDrop, double inclineDrop)
             {
                 double intercept = profile.Intercept - inclineDrop;
-                double low = profile.Lower - floorDrop, high = profile.Upper - floorDrop;
+                double low = lower - floorDrop, high = profile.Upper - floorDrop;
                 var stations = new List<double> { left, right };
                 foreach (double x in new[] { (low - intercept) / profile.Slope, (high - intercept) / profile.Slope })
                     if (x > left + Mm && x < right - Mm) stations.Add(x);
@@ -91,7 +129,7 @@ namespace SDK_HD.Dim
             for (int i = 0; i < polygon.Count; i++)
                 section.Append(Line.CreateBound(polygon[i], polygon[(i + 1) % polygon.Count]));
             var slab = GeometryCreationUtilities.CreateExtrusionGeometry(new[] { section }, side, back - front, opts);
-            double bottom = profile.Lower - drop - 1;
+            double bottom = lower - drop - 1;
             var baseLoop = CurveLoop.CreateViaTransform(outline, Transform.CreateTranslation(XYZ.BasisZ * (bottom - origin.Z)));
             var prism = GeometryCreationUtilities.CreateExtrusionGeometry(new[] { baseLoop }, XYZ.BasisZ, profile.Upper - bottom + 1, opts);
             var result = BooleanOperationsUtils.ExecuteBooleanOperation(slab, prism, BooleanOperationsType.Intersect);

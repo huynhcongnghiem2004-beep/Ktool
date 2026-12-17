@@ -27,6 +27,17 @@ internal static class Program
             throw new Exception("Accepted reversing run");
         }
         catch (InvalidOperationException) { }
-        Console.WriteLine("PASS: 18 profiles and reverse-run rejection");
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
+        var rows = new System.Collections.Generic.List<StairSlabMeasure> {
+            new StairSlabMeasure("Upper", 2500, 3789.524, .492367),
+            new StairSlabMeasure("Lower", -125.718, 2600, .2)
+        };
+        var report = StairSlabMeasure.Summary(rows, 4000);
+        if (!report.Contains("0.692367") || !report.Contains("-125.72") ||
+            !report.Contains("thấp hơn đỉnh Stair 210.48") ||
+            !StairSlabMeasure.Summary(rows, 3789.524).Contains("ngang") ||
+            !StairSlabMeasure.Summary(rows, 3700).Contains("cao hơn đỉnh Stair 89.52"))
+            throw new Exception(report);
+        Console.WriteLine("PASS: 18 profiles, reverse-run rejection and slab measurements");
     }
 }

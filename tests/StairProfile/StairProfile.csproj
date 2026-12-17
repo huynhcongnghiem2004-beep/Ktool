@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../StairSlabProfile.cs" Link="StairSlabProfile.cs" />
+    <Compile Include="../../StairSlabMeasure.cs" Link="StairSlabMeasure.cs" />
   </ItemGroup>
 </Project>
