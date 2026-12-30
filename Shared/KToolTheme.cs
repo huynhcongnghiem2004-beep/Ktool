@@ -4,7 +4,6 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
-using System.Windows.Threading;
 using WinForms = System.Windows.Forms;
 using MediaColor = System.Windows.Media.Color;
 
@@ -28,14 +27,13 @@ namespace SDK_HD.Dim
             window.Background = WindowBrush;
             window.Foreground = TextBrush;
             window.Loaded += (sender, args) => ApplyWindowTree(window);
-            window.ContentRendered += (sender, args) => ApplyWindowTree(window);
         }
 
         internal static void Apply(WinForms.Form form)
         {
             if (form == null) return;
 
-            form.Shown += (sender, args) => ApplyFormTree(form);
+            form.Load += (sender, args) => ApplyFormTree(form);
         }
 
         private static void AddResources(ResourceDictionary resources)
@@ -56,8 +54,7 @@ namespace SDK_HD.Dim
 
         private static void ApplyWindowTree(Window window)
         {
-            window.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,
-                new Action(() => ApplyVisual(window, new System.Collections.Generic.HashSet<DependencyObject>())));
+            ApplyVisual(window, new System.Collections.Generic.HashSet<DependencyObject>());
         }
 
         private static void ApplyVisual(DependencyObject element, System.Collections.Generic.HashSet<DependencyObject> visited)
