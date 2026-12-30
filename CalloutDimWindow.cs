@@ -63,6 +63,7 @@ namespace SDK_HD.Dim
 
         internal CalloutDimWindow(List<ViewFamilyType> types, List<DimensionType> dims, View parent, bool create)
         {
+            KToolTheme.Apply(this);
             Title = "KTool | Triển khai nhà WC";
             Width = 1030; Height = 720; MinWidth = 980; MinHeight = 680;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;

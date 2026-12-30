@@ -25,6 +25,7 @@ namespace SDK_HD.Dim
         public PaintProWindow(UIDocument uiDoc)
         {
             InitializeComponent();
+            KToolTheme.Apply(this);
             _uiDoc = uiDoc ?? throw new ArgumentNullException(nameof(uiDoc));
             _doc = _uiDoc.Document;
             _handler = new PaintProEventHandler(this, _uiDoc);

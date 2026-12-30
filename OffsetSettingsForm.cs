@@ -19,6 +19,7 @@ namespace SDK_HD.Dim
 
         public OffsetSettingsForm(FitCropSettings settings)
         {
+            KToolTheme.Apply(this);
             _settings = settings;
 
             Text = "Fit Crop View - Offset Grid/Level";

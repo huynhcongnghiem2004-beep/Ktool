@@ -23,6 +23,7 @@ namespace SDK_HD.Dim
         internal List<long> SelectedIds => rows.Where(r => r.Checked).Select(r => r.Id).ToList();
         internal CropRegionOverrideWindow(List<CropViewRow> views, CropRegionStylePanel style)
         {
+            KToolTheme.Apply(this);
             rows = views;
             Title = "KTool | Override Crop View Region"; Width = 1040; Height = 780; MinWidth = 900; MinHeight = 660;
             WindowStartupLocation = WindowStartupLocation.CenterOwner; FontFamily = new FontFamily("Segoe UI"); FontSize = 13;

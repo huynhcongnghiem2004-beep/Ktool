@@ -147,6 +147,7 @@ namespace SDK_HD.Dim
         private bool initialized;
         internal ViewSheetBrowserWindow(ViewSheetBrowserHandler handler, ExternalEvent external)
         {
+            KToolTheme.Apply(this);
             this.handler = handler; this.external = external;
             Title = "KTool | Duyệt View/Sheet"; Width = 460; Height = 820; MinWidth = 350; MinHeight = 500;
             WindowStartupLocation = WindowStartupLocation.CenterOwner; FontFamily = new FontFamily("Segoe UI"); FontSize = 13;

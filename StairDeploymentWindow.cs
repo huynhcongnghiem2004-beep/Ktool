@@ -55,6 +55,7 @@ namespace SDK_HD.Dim
         internal DimensionType DimType => dimType.SelectedItem as DimensionType;
         internal StairDeploymentWindow(Document doc, List<Level> candidates, IList<DimensionType> dimensionsList)
         {
+            KToolTheme.Apply(this);
             Title = "KTool | Triển khai cầu thang bộ | " + StairDeploymentCommand.BuildTag; Width = 860; Height = 760; MinWidth = 790; MinHeight = 640;
             WindowStartupLocation = WindowStartupLocation.CenterOwner; FontFamily = new FontFamily("Segoe UI"); FontSize = 13;
             Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(241, 246, 252));

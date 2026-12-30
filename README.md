@@ -17,3 +17,7 @@ The repository is initialized; **the complete 132-file source archive has not ye
 Build `Dim.sln` using Release / x64; use `-p:SkipRevitDeploy=true` for builds which should not install the add-in.
 
 **Important:** Source import and GitHub upload are not evidence of a successful Revit runtime build. Review/test the add-in on a copy of an RVT.
+
+## GitHub Actions build
+
+The `Build KTool (Revit 2024)` workflow builds the release and uploads `Dim.dll`, `Dim.pdb`, and `BuildInfo.json` as a workflow artifact. It requires a self-hosted Windows x64 runner with Revit 2024 and the .NET build tools installed; configure the runner with the labels `self-hosted`, `windows`, `x64`, and `revit-2024`. The workflow runs on pushes to `main` and can be started manually. It does not run pull-request code on the self-hosted runner because this repository is public.

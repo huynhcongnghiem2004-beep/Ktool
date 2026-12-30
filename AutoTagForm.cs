@@ -41,6 +41,7 @@ namespace SDK_HD.Dim
 
         public AutoTagForm(AutoTagOptions options, int viewCount, int limitedCount)
         {
+            KToolTheme.Apply(this);
             _o = options;
 
             Text = "Auto Tag kết cấu";

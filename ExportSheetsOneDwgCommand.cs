@@ -144,6 +144,7 @@ namespace SDK_HD.Dim
         private bool stop, done;
         internal DwgExportProgressWindow()
         {
+            KToolTheme.Apply(this);
             Title = "KTool | Xuất các Sheet vào một DWG"; Width = 520; Height = 180; ResizeMode = ResizeMode.NoResize; WindowStartupLocation = WindowStartupLocation.CenterOwner;
             Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(244, 247, 235));
             var panel = new StackPanel(); panel.Children.Add(text); var cancel = new Button { Content = "Dừng xuất", Height = 32, Margin = new Thickness(18, 0, 18, 18) };

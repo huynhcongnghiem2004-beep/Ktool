@@ -70,6 +70,7 @@ namespace SDK_HD.Dim
         private DateTime _lastUpdate = DateTime.MinValue;
         public JoinProgressWindow()
         {
+            KToolTheme.Apply(this);
             Title = "KTool - Đang Join/Unjoin"; Width = 460; Height = 160;
             ResizeMode = ResizeMode.NoResize; WindowStartupLocation = WindowStartupLocation.CenterOwner;
             var panel = new StackPanel(); panel.Children.Add(_status);
@@ -130,6 +131,7 @@ namespace SDK_HD.Dim
 
         public JoinGeometryWindow(JoinRequest previous)
         {
+            KToolTheme.Apply(this);
             Title = "KTool - Join / Unjoin tự động"; Width = 680; Height = 660;
             MinWidth = 640; MinHeight = 520; WindowStartupLocation = WindowStartupLocation.CenterOwner;
             Background = Brushes.White; FontFamily = new FontFamily("Segoe UI"); FontSize = 12;

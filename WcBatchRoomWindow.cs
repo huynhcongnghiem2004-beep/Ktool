@@ -22,6 +22,7 @@ namespace SDK_HD.Dim
 
         internal WcBatchRoomWindow(List<Room> rooms)
         {
+            KToolTheme.Apply(this);
             Title = "KTool | Triển khai hàng loạt WC"; Width = 760; Height = 680; MinWidth = 620; MinHeight = 500;
             WindowStartupLocation = WindowStartupLocation.CenterOwner; Background = Brush("#F4F6F9"); FontFamily = new FontFamily("Segoe UI");
             var root = new Grid { Margin = new Thickness(18) };

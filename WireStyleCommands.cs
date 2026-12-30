@@ -260,6 +260,7 @@ namespace SDK_HD.Dim
 
         public WireSizeForm(IEnumerable<string> sizes, string preselect = null, bool addLabel = true)
         {
+            KToolTheme.Apply(this);
             Text = "Chọn cỡ dây";
             FormBorderStyle = WinForms.FormBorderStyle.FixedDialog;
             StartPosition = WinForms.FormStartPosition.CenterScreen;

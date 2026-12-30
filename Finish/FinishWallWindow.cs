@@ -50,6 +50,7 @@ namespace SDK_HD.Dim.Finish
 
         public FinishWallWindow(List<WallTypeRow> wallTypes, List<WallRoomData> roomData)
         {
+            KToolTheme.Apply(this);
             allTypes = wallTypes; rooms = roomData;
             Title = "KTool | Tạo tường hoàn thiện cho Room";
             Width = 1030; Height = 790; MinWidth = 860; MinHeight = 650;
