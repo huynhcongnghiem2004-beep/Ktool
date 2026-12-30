@@ -2,6 +2,13 @@
 
 Ktool is a C# / WPF Autodesk Revit 2024 add-in. The original solution is named **Dim**; keep `Dim.sln` and `Dim.csproj` until all namespaces, manifests, and references are migrated.
 
+## Source layout
+
+- `Panels/<PanelName>/` contains commands and UI grouped by their KTool Ribbon panel.
+- `Shared/` contains helpers and shared command implementations used across panels.
+- `App.cs` remains at the repository root as the Revit application and Ribbon entry point.
+- `Loader/`, `DwgExportHelper/`, and `tests/` remain separate components.
+
 ## Import status
 
 The repository is initialized; **the complete 132-file source archive has not yet been imported**. To import locally, download `Ktool_GitHub_Source.zip` from the ChatGPT conversation and run `Import-Ktool.ps1` on Windows.

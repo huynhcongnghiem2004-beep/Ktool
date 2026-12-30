@@ -5,7 +5,7 @@
     <LangVersion>latest</LangVersion>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../StairSlabProfile.cs" Link="StairSlabProfile.cs" />
-    <Compile Include="../../StairSlabMeasure.cs" Link="StairSlabMeasure.cs" />
+    <Compile Include="../../Panels/Structure/StairSlabProfile.cs" Link="StairSlabProfile.cs" />
+    <Compile Include="../../Panels/Structure/StairSlabMeasure.cs" Link="StairSlabMeasure.cs" />
   </ItemGroup>
 </Project>

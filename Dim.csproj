@@ -17,7 +17,7 @@
   <ItemGroup>
     <!-- KIỂM TRA: App.cs vẫn dùng DrawWireCommand và CreateWireStylesCommand.
          Hai class này phải được định nghĩa ở file .cs khác, nếu không build sẽ lỗi. -->
-    <Compile Remove="DrawWireCommand.cs;WireStyleCommands.cs" />
+    <Compile Remove="Panels\Electrical\DrawWireCommand.cs;Panels\Electrical\WireStyleCommands.cs" />
     <Compile Remove="DwgExportHelper\**\*.cs;Loader\**\*.cs;tests\**\*.cs" />
   </ItemGroup>
   <ItemGroup>
@@ -40,13 +40,12 @@
   <ItemGroup>
     <None Remove="Resources\KTool_*.png" />
     <EmbeddedResource Include="Resources\KTool_*.png" />
-    <None Remove="DoorSchedulePro\DoorWizardWindow.xaml" />
-    <None Remove="PaintProWindow.xaml" />
-    <None Remove="DoorWizardWindow.xaml" />
+    <None Remove="Panels\DoorDetails\DoorWizardWindow.xaml" />
+    <None Remove="Panels\PaintPro\PaintProWindow.xaml" />
   </ItemGroup>
   <ItemGroup>
-    <Page Include="DoorSchedulePro\DoorWizardWindow.xaml" />
-    <Page Include="PaintProWindow.xaml">
+    <Page Include="Panels\DoorDetails\DoorWizardWindow.xaml" />
+    <Page Include="Panels\PaintPro\PaintProWindow.xaml">
       <Generator>MSBuild:Compile</Generator>
     </Page>
   </ItemGroup>
