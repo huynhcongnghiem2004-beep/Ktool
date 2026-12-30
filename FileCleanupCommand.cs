@@ -163,6 +163,7 @@ namespace SDK_HD.Dim
             internal List<Row> SelectedRows => _active == null ? new List<Row>() : _active.Rows.Where(r => r.Selected).ToList();
             internal CleanupWindow(List<Group> groups, string documentTitle)
             {
+                KToolTheme.Apply(this);
                 _groups = groups;
                 Title = "KTool - Dọn dẹp file"; Width = 920; Height = 650; MinWidth = 760; MinHeight = 520;
                 WindowStartupLocation = WindowStartupLocation.CenterOwner; Background = Brush("#F5F7FA");

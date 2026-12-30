@@ -31,6 +31,7 @@ namespace SDK_HD.Dim
         internal List<DwgSheetRow> Selected => rows.Where(r => r.Selected).OrderBy(r => r.Number, StringComparer.CurrentCultureIgnoreCase).ToList();
         internal ExportSheetsDwgWindow(List<DwgSheetRow> sheets, List<DwgSheetSet> savedSets, IList<string> exportSetups)
         {
+            KToolTheme.Apply(this);
             rows = sheets;
             Title = "KTool | Xuất tất cả Sheet vào một DWG"; Width = 760; Height = 820; MinWidth = 660; MinHeight = 620;
             FontFamily = new FontFamily("Segoe UI"); FontSize = 13; WindowStartupLocation = WindowStartupLocation.CenterOwner;

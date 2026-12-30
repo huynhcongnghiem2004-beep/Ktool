@@ -211,6 +211,7 @@ namespace SDK_HD.Dim
 
         public StairSlabOptionsWindow()
         {
+            KToolTheme.Apply(this);
             Title = "KTool - Bản thang BTCT | Mặt bậc và đáy thực";
             Width = 520; SizeToContent = SizeToContent.Height;
             ResizeMode = ResizeMode.NoResize;

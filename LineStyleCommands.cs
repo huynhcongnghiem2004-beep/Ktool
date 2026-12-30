@@ -569,6 +569,7 @@ namespace SDK_HD.Dim
         public LineTypeForm(string caption, IEnumerable<string> keys, string preselect,
                             bool addLabel, string labelCaption)
         {
+            KToolTheme.Apply(this);
             Text = caption;
             FormBorderStyle = WinForms.FormBorderStyle.FixedDialog;
             StartPosition = WinForms.FormStartPosition.CenterScreen;

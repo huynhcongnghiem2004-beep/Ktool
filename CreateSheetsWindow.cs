@@ -38,6 +38,7 @@ namespace SDK_HD.Dim
         private static readonly Brush Avocado = new SolidColorBrush(Color.FromRgb(88, 117, 43));
         internal CreateSheetsWindow(List<SheetTitleChoice> titles, IEnumerable<string> used)
         {
+            KToolTheme.Apply(this);
             titleBlocks = titles; existing = new HashSet<string>(used, StringComparer.OrdinalIgnoreCase);
             Title = "KTool | Tạo Sheet"; Width = 1050; Height = 730; MinWidth = 860; MinHeight = 540;
             WindowStartupLocation = WindowStartupLocation.CenterOwner; FontFamily = new FontFamily("Segoe UI"); FontSize = 13;

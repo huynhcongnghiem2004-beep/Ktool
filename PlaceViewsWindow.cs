@@ -31,6 +31,7 @@ namespace SDK_HD.Dim
         internal bool CenterTitles => titles.IsChecked == true;
         internal PlaceViewsWindow(List<PlaceViewRow> viewRows, List<PlaceSheetRow> sheetRows, List<PlacementRow> placements)
         {
+            KToolTheme.Apply(this);
             views = viewRows; sheets = sheetRows; Existing = placements;
             Title = "KTool | Đặt View vào Sheet"; Width = 1170; Height = 820; MinWidth = 980; MinHeight = 650;
             WindowStartupLocation = WindowStartupLocation.CenterOwner; FontFamily = new FontFamily("Segoe UI"); FontSize = 13; Background = new SolidColorBrush(Color.FromRgb(244, 247, 235));

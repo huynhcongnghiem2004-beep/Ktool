@@ -137,6 +137,7 @@ namespace SDK_HD.Dim
         internal ArchitectureSetPreview(List<Level> levels, List<PresetPackage> packages,
             List<FamilySymbol> titleBlocks, HashSet<string> viewNames, HashSet<string> sheetNumbers)
         {
+            KToolTheme.Apply(this);
             Title = ArchitectureSetCommand.Title + " — Xem trước";
             Width = 1060;
             Height = 590;

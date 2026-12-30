@@ -49,6 +49,7 @@ namespace SDK_HD.Dim.Finish
         public FinishSettings Settings { get; private set; }
         public FinishWindow(FinishKind kind, List<FinishChoice> types, List<FinishSource> sources)
         {
+            KToolTheme.Apply(this);
             _kind = kind; _sources = sources ?? new List<FinishSource>();
             Title = "KTool - " + Names[(int)kind]; Width = 850; Height = 710; MinWidth = 760; MinHeight = 580;
             WindowStartupLocation = WindowStartupLocation.CenterOwner; Background = Brushes.White;

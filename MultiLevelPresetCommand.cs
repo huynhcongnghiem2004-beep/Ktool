@@ -132,6 +132,7 @@ namespace SDK_HD.Dim
         internal MultiLevelPresetWindow(List<Level> levels, List<ViewFamilyType> types, List<View> templates,
             Func<MultiLevelPresetWindow, bool> confirmArchitectureSet = null)
         {
+            KToolTheme.Apply(this);
             bool architecture = confirmArchitectureSet != null;
             Title = architecture ? "KTool - Tạo bộ hồ sơ kiến trúc" : "KTool - Preset nhiều tầng";
             Width = 1080; Height = 720; MinWidth = 900; MinHeight = 600;

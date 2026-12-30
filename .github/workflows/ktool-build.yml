@@ -1,0 +1,38 @@
+name: Build KTool (Revit 2024)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: [self-hosted, windows, x64, revit-2024]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Verify Revit 2024 API
+        shell: pwsh
+        run: |
+          $revitApi = Join-Path $env:ProgramFiles 'Autodesk\Revit 2024\RevitAPI.dll'
+          if (-not (Test-Path -LiteralPath $revitApi)) {
+            throw "Revit 2024 API not found at $revitApi"
+          }
+
+      - name: Build release
+        shell: pwsh
+        run: .\Build_Release.ps1
+
+      - name: Upload build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: KTool-Revit2024-${{ github.sha }}
+          path: |
+            dist/SDK_HD_Dim/
+            BuildInfo.json
+          if-no-files-found: error

@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Threading;
+using SDK_HD.Dim;
 
 // File này cố ý KHÔNG dùng kiểu của Revit API: Autodesk.Revit.DB.Grid trùng System.Windows.Controls.Grid.
 // Mọi việc liên quan Revit nằm trong DoorDetailLegendCommand, cửa sổ chỉ nhận dữ liệu và hai callback.
@@ -192,6 +193,7 @@ namespace DoorDetailLegend
         public DoorWizardWindow(List<DoorRow> rows, SetupOptions setup)
         {
             InitializeComponent();
+            KToolTheme.Apply(this);
 
             _doors = new ObservableCollection<DoorItem>(rows.Select(r => new DoorItem(r, OnDoorCheckChanged)));
             _doorView = CollectionViewSource.GetDefaultView(_doors);
